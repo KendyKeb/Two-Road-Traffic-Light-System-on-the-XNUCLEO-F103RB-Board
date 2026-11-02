@@ -57,6 +57,28 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define BTN_USER_Pin GPIO_PIN_13
+#define BTN_USER_GPIO_Port GPIOC
+#define BTN_2_Pin GPIO_PIN_0
+#define BTN_2_GPIO_Port GPIOA
+#define BTN_3_Pin GPIO_PIN_1
+#define BTN_3_GPIO_Port GPIOA
+#define BTN_4_Pin GPIO_PIN_2
+#define BTN_4_GPIO_Port GPIOA
+#define LED_1_Pin GPIO_PIN_5
+#define LED_1_GPIO_Port GPIOA
+#define TL2_B_Pin GPIO_PIN_10
+#define TL2_B_GPIO_Port GPIOB
+#define LED_2_Pin GPIO_PIN_9
+#define LED_2_GPIO_Port GPIOC
+#define BTN_1_Pin GPIO_PIN_8
+#define BTN_1_GPIO_Port GPIOA
+#define TL1_A_Pin GPIO_PIN_3
+#define TL1_A_GPIO_Port GPIOB
+#define TL2_A_Pin GPIO_PIN_4
+#define TL2_A_GPIO_Port GPIOB
+#define TL1_B_Pin GPIO_PIN_5
+#define TL1_B_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
