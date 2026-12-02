@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app.h"
+#include "scheduler.h"
 
 /* USER CODE END Includes */
 
@@ -54,53 +55,7 @@ static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
-#define DHT20_ADDR (0x38 << 1) // Địa chỉ I2C của DHT20 dịch trái 1 bit thành 0x70
 
-float temperature = 0.0;
-float humidity = 0.0;
-uint8_t dht20_status = 0; // 0: Lỗi, 1: Thành công
-
-void Read_DHT20(void)
-{
-    uint8_t cmd[3] = {0xAC, 0x33, 0x00}; // Lệnh chuẩn kích hoạt đo DHT20
-    uint8_t rx_data[6] = {0};
-
-    // 1. Gửi lệnh kích hoạt phép đo đến DHT20
-    if (HAL_I2C_Master_Transmit(&hi2c1, DHT20_ADDR, cmd, 3, 100) != HAL_OK)
-    {
-        dht20_status = 0; // Lỗi kết nối phần cứng hoặc sai chân dây
-        return;
-    }
-
-    // 2. Chờ 80 miligiây cho cảm biến xử lý dữ liệu thô
-    HAL_Delay(80);
-
-    // 3. Đọc chuỗi kết quả gồm 6 byte liên tiếp
-    if (HAL_I2C_Master_Receive(&hi2c1, DHT20_ADDR, rx_data, 6, 100) == HAL_OK)
-    {
-        // Kiểm tra bit trạng thái Busy (Bit 7 của byte đầu tiên phải bằng 0)
-        if ((rx_data[0] & 0x80) == 0)
-        {
-            // 4. Bóc tách dữ liệu độ ẩm (20-bit thô)
-            uint32_t raw_humidity = ((uint32_t)rx_data[1] << 12) | ((uint32_t)rx_data[2] << 4) | ((rx_data[3] & 0xF0) >> 4);
-            humidity = ((float)raw_humidity / 1048576.0) * 100.0;
-
-            // 5. Bóc tách dữ liệu nhiệt độ (20-bit thô)
-            uint32_t raw_temperature = (((uint32_t)rx_data[3] & 0x0F) << 16) | ((uint32_t)rx_data[4] << 8) | rx_data[5];
-            temperature = ((float)raw_temperature / 1048576.0) * 200.0 - 50.0;
-
-            dht20_status = 1; // Đọc thành công
-        }
-        else
-        {
-            dht20_status = 0; // Cảm biến báo bận chưa tính toán xong
-        }
-    }
-    else
-    {
-        dht20_status = 0; // Lỗi khi nhận dữ liệu I2C
-    }
-}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -139,7 +94,14 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  App_Init();
+  if (!App_Init())
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
 
   /* USER CODE END 2 */
 
@@ -148,29 +110,10 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-	  if ( HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_0) == GPIO_PIN_SET ) {
-		  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
-		  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
-		  HAL_Delay(200);
-	  }
-
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
-	  HAL_Delay(200);
-
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_SET);
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);
-	  HAL_Delay(200);
-
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_4, GPIO_PIN_RESET);
-	  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);
-	  HAL_Delay(200);
-
-//	  Read_DHT20();
-//	  HAL_Delay(2000);
-
     /* USER CODE BEGIN 3 */
-    App_Run();
+	  SCH_Dispatch_Tasks();
+//	  HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+//	  HAL_Delay(200);
   }
   /* USER CODE END 3 */
 }
@@ -306,7 +249,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, BTN_USER_Pin|LED_2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOC, LED_2_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LED_1_GPIO_Port, LED_1_Pin, GPIO_PIN_RESET);
@@ -314,12 +257,18 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, TL2_B_Pin|TL1_A_Pin|TL2_A_Pin|TL1_B_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : BTN_USER_Pin LED_2_Pin */
-  GPIO_InitStruct.Pin = BTN_USER_Pin|LED_2_Pin;
+  /*Configure GPIO pin : LED_2_Pin */
+  GPIO_InitStruct.Pin = LED_2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : BTN_USER_Pin */
+  GPIO_InitStruct.Pin = BTN_USER_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(BTN_USER_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : LED_1_Pin */
   GPIO_InitStruct.Pin = LED_1_Pin;
@@ -328,11 +277,23 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LED_1_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : BTN_2_Pin BTN_3_Pin BTN_4_Pin */
-  GPIO_InitStruct.Pin = BTN_2_Pin|BTN_3_Pin|BTN_4_Pin;
+  /*Configure GPIO pin : BTN_2_Pin */
+  GPIO_InitStruct.Pin = BTN_2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(BTN_2_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : BTN_3_Pin */
+  GPIO_InitStruct.Pin = BTN_3_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(BTN_3_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : BTN_4_Pin */
+  GPIO_InitStruct.Pin = BTN_4_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(BTN_4_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : TL2_B_Pin TL1_A_Pin TL2_A_Pin TL1_B_Pin */
   GPIO_InitStruct.Pin = TL2_B_Pin|TL1_A_Pin|TL2_A_Pin|TL1_B_Pin;
@@ -344,12 +305,19 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin : BTN_1_Pin */
   GPIO_InitStruct.Pin = BTN_1_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(BTN_1_GPIO_Port, &GPIO_InitStruct);
 
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2)
+  {
+    SCH_Update();
+  }
+}
 
 /* USER CODE END 4 */
 
