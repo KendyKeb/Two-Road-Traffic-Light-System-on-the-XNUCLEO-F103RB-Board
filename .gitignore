@@ -1,0 +1,23 @@
+# STM32CubeIDE build output (project may be nested in a repository)
+**/Debug/
+**/Release/
+**/Objects/
+**/Binaries/
+
+# Compiler and linker artifacts
+*.o
+*.obj
+*.d
+*.su
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.lst
+*.srec
+*.out
+default.size.stdout
+
+# Local IDE/workspace metadata
+**/.metadata/
